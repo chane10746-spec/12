@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎲 大富翁雙骰子：兩圈奪冠大對決</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --card-bg: rgba(17, 24, 39, 0.85);
+      --gold: #f59e0b;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+      --emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.15) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.08) 0%, transparent 60%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 玻璃擬態卡片 */
+    .glass-panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 4x4 環狀棋盤 Grid */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, minmax(76px, auto));
+      gap: 6px;
+    }
+    @media (min-width: 640px) {
+      .board-grid {
+        grid-template-rows: repeat(4, minmax(96px, auto));
+        gap: 10px;
+      }
+    }
+
+    /* 地圖方格樣式 */
+    .tile {
+      position: relative;
+      border-radius: 14px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      background: rgba(30, 41, 59, 0.75);
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .tile.active-player {
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.55), inset 0 0 10px rgba(6, 182, 212, 0.25);
+      transform: translateY(-2px);
+    }
+    .tile.active-computer {
+      border-color: var(--pink);
+      box-shadow: 0 0 16px rgba(236, 72, 153, 0.55), inset 0 0 10px rgba(236, 72, 153, 0.25);
+    }
+    .tile.active-both {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.65);
+    }
+
+    /* 特殊格子色彩 */
+    .tile-start { background: linear-gradient(145deg, rgba(245, 158, 11, 0.25), rgba(30, 41, 59, 0.85)); border-color: rgba(245, 158, 11, 0.45); }
+    .tile-chance { background: linear-gradient(145deg, rgba(16, 185, 129, 0.22), rgba(30, 41, 59, 0.85)); border-color: rgba(16, 185, 129, 0.4); }
+    .tile-fate { background: linear-gradient(145deg, rgba(139, 92, 246, 0.25), rgba(30, 41, 59, 0.85)); border-color: rgba(139, 92, 246, 0.45); }
+    .tile-wish { background: linear-gradient(145deg, rgba(6, 182, 212, 0.25), rgba(30, 41, 59, 0.85)); border-color: rgba(6, 182, 212, 0.45); }
+
+    /* 棋子跳動動畫 */
+    .pawn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 15px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+      animation: pawnBounce 1.4s infinite ease-in-out;
+    }
+    @media (min-width: 640px) {
+      .pawn { width: 30px; height: 30px; font-size: 17px; }
+    }
+    .pawn-player { background: linear-gradient(135deg, #06b6d4, #2563eb); border: 2px solid #fff; }
+    .pawn-computer { background: linear-gradient(135deg, #ec4899, #dc2626); border: 2px solid #fff; animation-delay: 0.7s; }
+
+    @keyframes pawnBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* 3D 立體骰子設計 */
+    .dice-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #ffffff, #e2e8f0);
+      color: #0f172a;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 6px;
+      box-shadow: 0 6px 0 #94a3b8, 0 10px 18px rgba(0, 0, 0, 0.5);
+      transition: transform 0.2s;
+    }
+    @media (min-width: 640px) {
+      .dice-box { width: 58px; height: 58px; padding: 7px; }
+    }
+
+    .dice-box.rolling {
+      animation: diceRoll 0.45s infinite linear;
+    }
+
+    @keyframes diceRoll {
+      0% { transform: rotate(0deg) scale(1.08); }
+      25% { transform: rotate(90deg) scale(0.95); }
+      50% { transform: rotate(180deg) scale(1.1); }
+      75% { transform: rotate(270deg) scale(0.95); }
+      100% { transform: rotate(360deg) scale(1.08); }
+    }
+
+    /* 技能特效骰子外觀 */
+    .dice-purple { background: linear-gradient(145deg, #c084fc, #7e22ce); box-shadow: 0 6px 0 #581c87, 0 0 16px rgba(168, 85, 247, 0.7); }
+    .dice-purple .pip { background: #fff !important; }
+    .dice-blue { background: linear-gradient(145deg, #38bdf8, #1d4ed8); box-shadow: 0 6px 0 #1e3a8a, 0 0 16px rgba(56, 189, 248, 0.7); }
+    .dice-blue .pip { background: #fef08a !important; }
+    .dice-gold { background: linear-gradient(145deg, #fde047, #d97706); box-shadow: 0 6px 0 #92400e, 0 0 16px rgba(245, 158, 11, 0.7); }
+
+    .pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1e293b;
+      align-self: center;
+      justify-self: center;
+    }
+    .pip.red { background: #dc2626; width: 10px; height: 10px; }
+    @media (min-width: 640px) {
+      .pip { width: 10px; height: 10px; }
+      .pip.red { width: 12px; height: 12px; }
+    }
+
+    /* 裝備卡片選取狀態 */
+    .equip-card {
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+    .equip-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(139, 92, 246, 0.6);
+    }
+    .equip-card.selected {
+      border-color: var(--gold);
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+    }
+
+    /* 事件橫幅動畫 */
+    @keyframes popBanner {
+      0% { transform: scale(0.85); opacity: 0; }
+      60% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .event-banner-anim {
+      animation: popBanner 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 8px; }
+  </style>
+</head>
+<body class="p-3 sm:p-6 flex flex-col items-center justify-center">
+
+  <!-- 全螢幕彩帶煙火畫布 -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- ==========================================
+       畫面 1：冒險者登入與起始裝備選擇
+       ========================================== -->
+  <div id="login-screen" class="w-full max-w-2xl glass-panel rounded-3xl p-6 sm:p-8 transition-all">
+    <div class="text-center mb-6">
+      <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-bold mb-3">
+        🎲 雙骰豹子通殺 × 大富翁環狀競速
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-400 bg-clip-text text-transparent">
+        大富翁雙骰子：兩圈奪冠大對決
+      </h1>
+      <p class="text-slate-400 text-sm sm:text-base mt-2">
+        擲出雙骰拼點數與「🔥 豹子通殺」，贏家前進並觸發奇幻地圖事件，率先走完兩圈（24 步）奪冠！
+      </p>
+    </div>
+
+    <!-- 冒險者名字輸入 -->
+    <div class="mb-6">
+      <label for="player-name" class="block text-cyan-300 font-bold mb-2 text-sm sm:text-base">
+        🧙‍♂️ 請輸入你的冒險者名字：
+      </label>
+      <input type="text" id="player-name" value="勇者小明" placeholder="例如：勇者小明"
+        class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border-2 border-slate-700 text-white text-base sm:text-lg font-bold focus:border-cyan-400 focus:outline-none transition-colors">
+    </div>
+
+    <!-- 起始裝備選擇 -->
+    <div class="mb-6">
+      <label class="block text-cyan-300 font-bold mb-3 text-sm sm:text-base">
+        ⚔️ 請選擇你的起始裝備（點擊卡片或下方自訂）：
+      </label>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+        <div class="equip-card selected rounded-2xl p-4 bg-slate-900/70 border-2 border-slate-700 text-center"
+             onclick="selectPresetEquip('黃金鍵盤', this)">
+          <div class="text-3xl mb-1">⌨️</div>
+          <div class="font-bold text-amber-400">黃金鍵盤</div>
+          <div class="text-xs text-slate-400 mt-1">精準掌控機率的傳說神兵</div>
+        </div>
+        <div class="equip-card rounded-2xl p-4 bg-slate-900/70 border-2 border-slate-700 text-center"
+             onclick="selectPresetEquip('魔法魔杖', this)">
+          <div class="text-3xl mb-1">🪄</div>
+          <div class="font-bold text-purple-400">魔法魔杖</div>
+          <div class="text-xs text-slate-400 mt-1">凝聚元素之力的神秘法杖</div>
+        </div>
+        <div class="equip-card rounded-2xl p-4 bg-slate-900/70 border-2 border-slate-700 text-center"
+             onclick="selectPresetEquip('英雄之劍', this)">
+          <div class="text-3xl mb-1">⚔️</div>
+          <div class="font-bold text-cyan-400">英雄之劍</div>
+          <div class="text-xs text-slate-400 mt-1">無畏向前的王者聖劍</div>
+        </div>
+      </div>
+      <input type="text" id="custom-equip" value="黃金鍵盤" placeholder="或在此輸入自訂裝備名稱..."
+        oninput="handleCustomEquipInput(this.value)"
+        class="w-full px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-amber-300 text-sm font-bold focus:border-amber-400 focus:outline-none">
+    </div>
+
+    <!-- 遊戲規則速覽 -->
+    <div class="bg-slate-900/70 rounded-2xl p-4 mb-6 border border-slate-800 text-xs sm:text-sm text-slate-300 space-y-1.5">
+      <div class="font-bold text-amber-400 mb-1">📜 核心規則速覽：</div>
+      <div>• <span class="text-white font-bold">兩圈奪冠</span>：地圖一圈 12 格，率先累積走滿 <span class="text-amber-300 font-bold">24 步（兩圈）</span> 獲勝。</div>
+      <div>• <span class="text-white font-bold">豹子通殺</span>：兩顆點數相同為「🔥 豹子」，無條件擊敗一般組合；同為豹子或皆無則比總點數。</div>
+      <div>• <span class="text-white font-bold">贏家移動</span>：只有每回合勝方能依「該回合總點數」前進，踩中特殊格可觸發事件或獲得 4 種幸運骰子技能！</div>
+    </div>
+
+    <button onclick="startGame()"
+      class="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 text-white font-black text-lg sm:text-xl shadow-lg shadow-purple-600/30 active:scale-[0.98] transition-all cursor-pointer">
+      🚀 開始冒險！進入雙骰大對決
+    </button>
+  </div>
+
+  <!-- ==========================================
+       畫面 2：主遊戲舞台（環狀地圖 + 中央骰子競技場）
+       ========================================== -->
+  <div id="game-screen" class="hidden w-full max-w-5xl space-y-4">
+    
+    <!-- 頂部狀態與兩圈進度條 -->
+    <div class="glass-panel rounded-2xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🧙‍♂️</span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="hud-player-name" class="font-black text-cyan-300 text-base sm:text-lg">勇者小明</span>
+              <span id="hud-player-equip" class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">⌨️ 黃金鍵盤</span>
+            </div>
+            <div id="hud-player-pos-text" class="text-xs text-slate-400">第 1 圈【🚩 起點】 (0 / 24 步)</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="hud-round-badge" class="px-3 py-1 rounded-full bg-purple-600/40 border border-purple-400/50 text-purple-200 font-bold text-xs sm:text-sm">
+            第 1 回合
+          </span>
+          <button onclick="toggleSound()" id="sound-btn" title="切換音效"
+            class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm cursor-pointer">
+            🔊
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5 text-right">
+          <div>
+            <div class="font-black text-pink-400 text-base sm:text-lg">🤖 電腦魔王</div>
+            <div id="hud-comp-pos-text" class="text-xs text-slate-400">第 1 圈【🚩 起點】 (0 / 24 步)</div>
+          </div>
+          <span class="text-2xl">🤖</span>
+        </div>
+      </div>
+
+      <!-- 雙人 24 步競速進度條 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-1">
+            <span class="text-cyan-400">🧙‍♂️ 玩家進度</span>
+            <span id="prog-player-label" class="text-cyan-300">0 / 24 步 (第 1 圈)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-700 relative">
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-600 z-10" title="第一圈終點 (12步)"></div>
+            <div id="prog-player-bar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs font-bold mb-1">
+            <span class="text-pink-400">🤖 電腦進度</span>
+            <span id="prog-comp-label" class="text-pink-300">0 / 24 步 (第 1 圈)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-700 relative">
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-600 z-10" title="第一圈終點 (12步)"></div>
+            <div id="prog-comp-bar" class="h-full bg-gradient-to-r from-pink-500 to-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 啟動中的幸運骰子技能狀態列 -->
+    <div class="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5">
+        <span>✨ 啟動中幸運技能：</span>
+      </div>
+      <div id="active-skills-container" class="flex flex-wrap gap-2 flex-1 justify-end">
+        <span class="text-xs text-slate-500 italic">目前無啟動中技能（踩中 ⛲許願池 / 🍀機會 / 🔮命運 可獲得！）</span>
+      </div>
+    </div>
+
+    <!-- 4x4 環狀大富翁棋盤 + 中央競技場 -->
+    <div class="glass-panel rounded-3xl p-3 sm:p-5">
+      <div class="board-grid" id="monopoly-board">
+        <!-- Row 1: 0, 1, 2, 3 -->
+        <div class="tile tile-start" id="tile-0">
+          <span class="text-[10px] text-amber-400 font-bold">#0</span>
+          <div class="text-xl sm:text-2xl">🚩</div>
+          <div class="text-[11px] sm:text-xs font-bold text-amber-200">起點</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-0"></div>
+        </div>
+        <div class="tile tile-chance" id="tile-1">
+          <span class="text-[10px] text-emerald-400 font-bold">#1</span>
+          <div class="text-xl sm:text-2xl">🍀</div>
+          <div class="text-[11px] sm:text-xs font-bold text-emerald-200">機會</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-1"></div>
+        </div>
+        <div class="tile" id="tile-2">
+          <span class="text-[10px] text-slate-400 font-bold">#2</span>
+          <div class="text-xl sm:text-2xl">⚔️</div>
+          <div class="text-[11px] sm:text-xs font-bold text-slate-200">戰鬥平原</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-2"></div>
+        </div>
+        <div class="tile tile-fate" id="tile-3">
+          <span class="text-[10px] text-purple-400 font-bold">#3</span>
+          <div class="text-xl sm:text-2xl">🔮</div>
+          <div class="text-[11px] sm:text-xs font-bold text-purple-200">命運</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-3"></div>
+        </div>
+
+        <!-- Row 2: 11, [Center Arena 2x2], 4 -->
+        <div class="tile" id="tile-11">
+          <span class="text-[10px] text-slate-400 font-bold">#11</span>
+          <div class="text-xl sm:text-2xl">🐉</div>
+          <div class="text-[11px] sm:text-xs font-bold text-slate-200">魔王前哨</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-11"></div>
+        </div>
+
+        <!-- 中央 2x2 雙骰子競技場 -->
+        <div class="col-span-2 row-span-2 rounded-2xl bg-slate-950/85 border border-purple-500/30 p-2.5 sm:p-4 flex flex-col items-center justify-between shadow-inner">
+          <!-- 雙方骰子展示區 -->
+          <div class="w-full grid grid-cols-2 gap-2 items-center text-center">
+            <!-- 玩家骰子 -->
+            <div class="bg-slate-900/90 rounded-xl p-2 border border-cyan-500/30">
+              <div class="text-[11px] sm:text-xs font-bold text-cyan-400 mb-1.5">🧙‍♂️ 你的雙骰</div>
+              <div class="flex justify-center gap-1.5 sm:gap-2.5 mb-1.5">
+                <div class="dice-box" id="p-dice-1"></div>
+                <div class="dice-box" id="p-dice-2"></div>
+              </div>
+              <div id="p-dice-summary" class="text-xs font-black text-white min-h-[18px]">準備擲骰</div>
+            </div>
+
+            <!-- 電腦骰子 -->
+            <div class="bg-slate-900/90 rounded-xl p-2 border border-pink-500/30">
+              <div class="text-[11px] sm:text-xs font-bold text-pink-400 mb-1.5">🤖 電腦雙骰</div>
+              <div class="flex justify-center gap-1.5 sm:gap-2.5 mb-1.5">
+                <div class="dice-box" id="c-dice-1"></div>
+                <div class="dice-box" id="c-dice-2"></div>
+              </div>
+              <div id="c-dice-summary" class="text-xs font-black text-white min-h-[18px]">等待對手</div>
+            </div>
+          </div>
+
+          <!-- 回合結果與地圖事件動態提示橫幅 -->
+          <div id="arena-banner" class="w-full my-1.5 px-2.5 py-2 rounded-xl bg-slate-900/95 border border-slate-700 text-center text-xs sm:text-sm font-bold text-amber-300 min-h-[44px] flex items-center justify-center leading-snug">
+            點擊下方按鈕擲出你的兩顆骰子！
+          </div>
+
+          <!-- 擲骰按鈕 -->
+          <button id="roll-btn" onclick="playTurn()"
+            class="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white font-black text-sm sm:text-base shadow-lg shadow-orange-500/30 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2">
+            <span>🎲 擲出雙骰子</span>
+          </button>
+        </div>
+
+        <div class="tile tile-wish" id="tile-4">
+          <span class="text-[10px] text-cyan-400 font-bold">#4</span>
+          <div class="text-xl sm:text-2xl">⛲</div>
+          <div class="text-[11px] sm:text-xs font-bold text-cyan-200">許願池</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-4"></div>
+        </div>
+
+        <!-- Row 3: 10, 5 -->
+        <div class="tile tile-wish" id="tile-10">
+          <span class="text-[10px] text-cyan-400 font-bold">#10</span>
+          <div class="text-xl sm:text-2xl">⛲</div>
+          <div class="text-[11px] sm:text-xs font-bold text-cyan-200">許願池</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-10"></div>
+        </div>
+        <div class="tile" id="tile-5">
+          <span class="text-[10px] text-slate-400 font-bold">#5</span>
+          <div class="text-xl sm:text-2xl">🌲</div>
+          <div class="text-[11px] sm:text-xs font-bold text-slate-200">迷霧森林</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-5"></div>
+        </div>
+
+        <!-- Row 4: 9, 8, 7, 6 -->
+        <div class="tile" id="tile-9">
+          <span class="text-[10px] text-slate-400 font-bold">#9</span>
+          <div class="text-xl sm:text-2xl">🏰</div>
+          <div class="text-[11px] sm:text-xs font-bold text-slate-200">魔法城堡</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-9"></div>
+        </div>
+        <div class="tile tile-fate" id="tile-8">
+          <span class="text-[10px] text-purple-400 font-bold">#8</span>
+          <div class="text-xl sm:text-2xl">🔮</div>
+          <div class="text-[11px] sm:text-xs font-bold text-purple-200">命運</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-8"></div>
+        </div>
+        <div class="tile" id="tile-7">
+          <span class="text-[10px] text-slate-400 font-bold">#7</span>
+          <div class="text-xl sm:text-2xl">🌋</div>
+          <div class="text-[11px] sm:text-xs font-bold text-slate-200">火焰山谷</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-7"></div>
+        </div>
+        <div class="tile tile-chance" id="tile-6">
+          <span class="text-[10px] text-emerald-400 font-bold">#6</span>
+          <div class="text-xl sm:text-2xl">🍀</div>
+          <div class="text-[11px] sm:text-xs font-bold text-emerald-200">機會</div>
+          <div class="pawns-slot flex gap-1 min-h-[26px]" id="pawns-6"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 種幸運骰子技能說明卡 + 即時冒險日誌 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- 技能圖鑑 -->
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="text-sm font-black text-amber-400 mb-2.5 flex items-center gap-1.5">
+          <span>🎲 四種幸運骰子技能圖鑑</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-purple-950/50 border border-purple-500/30">
+            <div class="font-bold text-purple-300">🔮 魔法紫 (3回合)</div>
+            <div class="text-slate-400 mt-0.5">第一顆骰子保證 6 點，另一顆隨機。</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-blue-950/50 border border-blue-500/30">
+            <div class="font-bold text-sky-300">🌌 星空藍 (1回合)</div>
+            <div class="text-slate-400 mt-0.5">玩家必定擲出豹子，點數隨機。</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/30">
+            <div class="font-bold text-rose-300">🛡️ 勇氣紅 (1回合)</div>
+            <div class="text-slate-400 mt-0.5">若電腦獲勝，抵銷該勝場，電腦不前進。</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-950/50 border border-amber-500/30">
+            <div class="font-bold text-amber-300">🪙 幸運金 (3回合)</div>
+            <div class="text-slate-400 mt-0.5">電腦若擲出豹子，持續重擲直到不是豹子。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 即時冒險日誌 -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col">
+        <div class="text-sm font-black text-cyan-400 mb-2 flex justify-between items-center">
+          <span>📜 即時冒險戰況日誌</span>
+          <span class="text-[11px] text-slate-400 font-normal">最新紀錄在最上方</span>
+        </div>
+        <div id="battle-log" class="flex-1 max-h-[150px] overflow-y-auto space-y-1.5 text-xs pr-1">
+          <div class="p-2 rounded-lg bg-slate-900/80 text-slate-300">準備好迎接大富翁雙骰大對決！</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       畫面 3：兩圈奪冠最終結算彈窗
+       ========================================== -->
+  <div id="victory-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-4">
+    <div class="glass-panel border-2 border-amber-400 rounded-3xl max-w-md w-full p-7 text-center shadow-2xl shadow-amber-500/20 event-banner-anim">
+      <div id="modal-emoji" class="text-6xl mb-3">🏆</div>
+      <h2 id="modal-title" class="text-2xl sm:text-3xl font-black text-amber-400 mb-2">最終奪冠結算</h2>
+      <p id="modal-message" class="text-slate-200 text-sm sm:text-base leading-relaxed mb-5">
+        恭喜冒險者率先走完兩圈！
+      </p>
+      <div class="bg-slate-900/80 rounded-2xl p-3 mb-6 text-xs text-slate-300 flex justify-around border border-slate-700">
+        <div>
+          <div class="text-slate-400">玩家累積步數</div>
+          <div id="final-player-steps" class="text-lg font-black text-cyan-400 mt-0.5">24 步</div>
+        </div>
+        <div class="w-px bg-slate-700"></div>
+        <div>
+          <div class="text-slate-400">電腦累積步數</div>
+          <div id="final-comp-steps" class="text-lg font-black text-pink-400 mt-0.5">12 步</div>
+        </div>
+        <div class="w-px bg-slate-700"></div>
+        <div>
+          <div class="text-slate-400">總進行回合</div>
+          <div id="final-rounds" class="text-lg font-black text-amber-400 mt-0.5">8 回合</div>
+        </div>
+      </div>
+      <button onclick="resetGame()"
+        class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white font-black text-lg shadow-lg cursor-pointer transition-transform active:scale-95">
+        🔄 再玩一次（重新挑戰）
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 遊戲常數與狀態變數（100% 還原 Python 邏輯）
+    // ==========================================
+    const BOARD = [
+      "🚩 起點", "🍀 機會", "⚔️ 戰鬥平原", "🔮 命運",
+      "⛲ 許願池", "🌲 迷霧森林", "🍀 機會", "🌋 火焰山谷",
+      "🔮 命運", "🏰 魔法城堡", "⛲ 許願池", "🐉 魔王前哨"
+    ];
+    const BOARD_SIZE = BOARD.length; // 12 格
+    const TARGET_STEPS = BOARD_SIZE * 2; // 24 步（兩圈奪冠）
+
+    let playerName = "勇者小明";
+    let equipment = "黃金鍵盤";
+    let playerPos = 0;
+    let computerPos = 0;
+    let roundNum = 1;
+    let isRolling = false;
+    let soundEnabled = true;
+
+    // 4 種幸運骰子技能剩餘回合數
+    let skills = {
+      "魔法紫": 0, // 共 3 回合：玩家其中一顆骰子保證 6 點
+      "星空藍": 0, // 共 1 回合：玩家必定擲出豹子
+      "勇氣紅": 0, // 共 1 回合：若電腦獲勝，抵銷該勝場，電腦不前進
+      "幸運金": 0  // 共 3 回合：電腦若擲出豹子，持續重擲直到不是豹子
+    };
+
+    const SKILL_META = {
+      "魔法紫": { icon: "🔮", color: "bg-purple-600/40 border-purple-400 text-purple-200" },
+      "星空藍": { icon: "🌌", color: "bg-sky-600/40 border-sky-400 text-sky-200" },
+      "勇氣紅": { icon: "🛡️", color: "bg-rose-600/40 border-rose-400 text-rose-200" },
+      "幸運金": { icon: "🪙", color: "bg-amber-600/40 border-amber-400 text-amber-200" }
+    };
+
+    // ==========================================
+    // 2. Web Audio API 擬真音效系統
+    // ==========================================
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-btn').innerText = soundEnabled ? '🔊' : '🔇';
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      if (type === 'dice') {
+        // 模擬骰子碰撞聲
+        for (let i = 0; i < 4; i++) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220 + Math.random() * 280, now + i * 0.08);
+          gain.gain.setValueAtTime(0.15, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.06);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.06);
+        }
+      } else if (type === 'win') {
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.22);
+        });
+      } else if (type === 'double') {
+        // 豹子震撼音效
+        [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.15, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.06 + 0.28);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.28);
+        });
+      } else if (type === 'lose') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.linearRampToValueAtTime(120, now + 0.3);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'skill') {
+        [587.33, 880, 1174.66].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.07 + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.25);
+        });
+      } else if (type === 'champion') {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+          gain.gain.setValueAtTime(0.22, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.13 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.35);
+        });
+      }
+    }
+
+    // ==========================================
+    // 3. 登入畫面互動邏輯
+    // ==========================================
+    function selectPresetEquip(equipName, el) {
+      equipment = equipName;
+      document.getElementById('custom-equip').value = equipName;
+      document.querySelectorAll('.equip-card').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+      playSound('win');
+    }
+
+    function handleCustomEquipInput(val) {
+      equipment = val.trim() || "新手木棒";
+      document.querySelectorAll('.equip-card').forEach(c => c.classList.remove('selected'));
+    }
+
+    function startGame() {
+      initAudio();
+      const inputName = document.getElementById('player-name').value.trim();
+      playerName = inputName || "勇者小明";
+      const customEq = document.getElementById('custom-equip').value.trim();
+      equipment = customEq || "黃金鍵盤";
+
+      document.getElementById('hud-player-name').innerText = playerName;
+      document.getElementById('hud-player-equip').innerText = `⚔️ ${equipment}`;
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+
+      renderDiceFace('p-dice-1', 6);
+      renderDiceFace('p-dice-2', 6);
+      renderDiceFace('c-dice-1', 1);
+      renderDiceFace('c-dice-2', 1);
+
+      updateBoardAndHUD();
+      addLog(`=== 系統廣播 === 歡迎勇敢的冒險者【${playerName}】裝備【${equipment}】，進入大富翁雙骰大對決！`, 'text-amber-300');
+      playSound('skill');
+    }
+
+    // ==========================================
+    // 4. 繪製 3D 骰子點數面
+    // ==========================================
+    const PIP_PATTERNS = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    function renderDiceFace(elementId, value, extraClass = '') {
+      const el = document.getElementById(elementId);
+      el.className = `dice-box ${extraClass}`;
+      el.innerHTML = '';
+      const activeIndices = PIP_PATTERNS[value] || [4];
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        if (activeIndices.includes(i)) {
+          cell.className = 'pip' + ((value === 1 || value === 4) ? ' red' : '');
+        }
+        el.appendChild(cell);
+      }
+    }
+
+    // ==========================================
+    // 5. 更新棋盤棋子、圈數與技能 UI
+    // ==========================================
+    function updateBoardAndHUD() {
+      // 清除舊棋子與高亮
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        const tile = document.getElementById(`tile-${i}`);
+        tile.classList.remove('active-player', 'active-computer', 'active-both');
+        document.getElementById(`pawns-${i}`).innerHTML = '';
+      }
+
+      const pIdx = playerPos % BOARD_SIZE;
+      const cIdx = computerPos % BOARD_SIZE;
+
+      // 放置棋子
+      const pPawn = document.createElement('div');
+      pPawn.className = 'pawn pawn-player';
+      pPawn.innerText = '🧙‍♂️';
+      pPawn.title = playerName;
+      document.getElementById(`pawns-${pIdx}`).appendChild(pPawn);
+
+      const cPawn = document.createElement('div');
+      cPawn.className = 'pawn pawn-computer';
+      cPawn.innerText = '🤖';
+      cPawn.title = '電腦魔王';
+      document.getElementById(`pawns-${cIdx}`).appendChild(cPawn);
+
+      if (pIdx === cIdx) {
+        document.getElementById(`tile-${pIdx}`).classList.add('active-both');
+      } else {
+        document.getElementById(`tile-${pIdx}`).classList.add('active-player');
+        document.getElementById(`tile-${cIdx}`).classList.add('active-computer');
+      }
+
+      // 計算圈數與進度條
+      const pLap = Math.min(2, Math.floor(playerPos / BOARD_SIZE) + 1);
+      const cLap = Math.min(2, Math.floor(computerPos / BOARD_SIZE) + 1);
+      const pPct = Math.min(100, (playerPos / TARGET_STEPS) * 100);
+      const cPct = Math.min(100, (computerPos / TARGET_STEPS) * 100);
+
+      document.getElementById('hud-round-badge').innerText = `第 ${roundNum} 回合`;
+      document.getElementById('hud-player-pos-text').innerText = `第 ${pLap} 圈【${BOARD[pIdx]}】 (${playerPos}/${TARGET_STEPS} 步)`;
+      document.getElementById('hud-comp-pos-text').innerText = `第 ${cLap} 圈【${BOARD[cIdx]}】 (${computerPos}/${TARGET_STEPS} 步)`;
+
+      document.getElementById('prog-player-label').innerText = `${playerPos} / ${TARGET_STEPS} 步 (第 ${pLap} 圈)`;
+      document.getElementById('prog-comp-label').innerText = `${computerPos} / ${TARGET_STEPS} 步 (第 ${cLap} 圈)`;
+      document.getElementById('prog-player-bar').style.width = `${pPct}%`;
+      document.getElementById('prog-comp-bar').style.width = `${cPct}%`;
+
+      // 更新啟動中技能徽章
+      const skillContainer = document.getElementById('active-skills-container');
+      const activeEntries = Object.entries(skills).filter(([_, turns]) => turns > 0);
+      if (activeEntries.length === 0) {
+        skillContainer.innerHTML = `<span class="text-xs text-slate-500 italic">目前無啟動中技能（踩中 ⛲許願池 / 🍀機會 / 🔮命運 可獲得！）</span>`;
+      } else {
+        skillContainer.innerHTML = activeEntries.map(([name, turns]) => {
+          const meta = SKILL_META[name];
+          return `<span class="px-2.5 py-1 rounded-full text-xs font-bold border ${meta.color} animate-pulse">
+            ${meta.icon} ${name} (剩 ${turns} 回合)
+          </span>`;
+        }).join('');
+      }
+    }
+
+    function addLog(text, colorClass = 'text-slate-300') {
+      const logBox = document.getElementById('battle-log');
+      const div = document.createElement('div');
+      div.className = `p-2 rounded-lg bg-slate-900/85 border border-slate-800/80 ${colorClass}`;
+      div.innerText = text;
+      logBox.prepend(div);
+    }
+
+    function setBanner(htmlText, borderColor = 'border-slate-700') {
+      const banner = document.getElementById('arena-banner');
+      banner.className = `w-full my-1.5 px-2.5 py-2 rounded-xl bg-slate-900/95 border ${borderColor} text-center text-xs sm:text-sm font-bold min-h-[44px] flex items-center justify-center leading-snug event-banner-anim`;
+      banner.innerHTML = htmlText;
+    }
+
+    // ==========================================
+    // 6. 核心單回合擲骰與事件結算（完全對齊 Python 邏輯）
+    // ==========================================
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function playTurn() {
+      if (isRolling || playerPos >= TARGET_STEPS || computerPos >= TARGET_STEPS) return;
+      isRolling = true;
+
+      const rollBtn = document.getElementById('roll-btn');
+      rollBtn.disabled = true;
+      rollBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+      playSound('dice');
+      setBanner('🎲 雙骰高速滾動中...', 'border-amber-400/60');
+
+      // 啟動滾動動畫
+      ['p-dice-1', 'p-dice-2', 'c-dice-1', 'c-dice-2'].forEach(id => {
+        document.getElementById(id).classList.add('rolling');
+      });
+
+      // 動畫期間隨機跳動點數
+      const animTimer = setInterval(() => {
+        renderDiceFace('p-dice-1', randInt(1, 6), 'rolling');
+        renderDiceFace('p-dice-2', randInt(1, 6), 'rolling');
+        renderDiceFace('c-dice-1', randInt(1, 6), 'rolling');
+        renderDiceFace('c-dice-2', randInt(1, 6), 'rolling');
+      }, 80);
+
+      setTimeout(() => {
+        clearInterval(animTimer);
+        resolveDiceOutcome();
+      }, 550);
+    }
+
+    function resolveDiceOutcome() {
+      let skillLogs = [];
+      let pDice1, pDice2;
+      let pDice1Style = '', pDice2Style = '';
+
+      // --- 1. 玩家擲骰（套用 星空藍 / 魔法紫 技能）---
+      if (skills["星空藍"] > 0) {
+        const d = randInt(1, 6);
+        pDice1 = d;
+        pDice2 = d;
+        pDice1Style = 'dice-blue';
+        pDice2Style = 'dice-blue';
+        skillLogs.push("🌌【星空藍發動】必定擲出豹子！");
+      } else if (skills["魔法紫"] > 0) {
+        pDice1 = 6;
+        pDice2 = randInt(1, 6);
+        pDice1Style = 'dice-purple';
+        skillLogs.push("🔮【魔法紫發動】第一顆骰子保證 6 點！");
+      } else {
+        pDice1 = randInt(1, 6);
+        pDice2 = randInt(1, 6);
+      }
+
+      const playerTotal = pDice1 + pDice2;
+      const playerIsDouble = (pDice1 === pDice2);
+
+      // --- 2. 電腦擲骰（套用 幸運金 技能）---
+      let cDice1 = randInt(1, 6);
+      let cDice2 = randInt(1, 6);
+      let cDiceStyle = '';
+
+      if (skills["幸運金"] > 0 && cDice1 === cDice2) {
+        skillLogs.push("🪙【幸運金發動】偵測到電腦擲出豹子，強制重擲破除！");
+        cDiceStyle = 'dice-gold';
+        while (cDice1 === cDice2) {
+          cDice1 = randInt(1, 6);
+          cDice2 = randInt(1, 6);
+        }
+      }
+
+      const computerTotal = cDice1 + cDice2;
+      const computerIsDouble = (cDice1 === cDice2);
+
+      // 渲染最終骰子點數
+      renderDiceFace('p-dice-1', pDice1, pDice1Style);
+      renderDiceFace('p-dice-2', pDice2, pDice2Style);
+      renderDiceFace('c-dice-1', cDice1, cDiceStyle);
+      renderDiceFace('c-dice-2', cDice2, cDiceStyle);
+
+      document.getElementById('p-dice-summary').innerHTML =
+        `總和 <span class="text-cyan-300 text-sm">${playerTotal}</span> 點 ${playerIsDouble ? '<span class="text-amber-400">🔥豹子!</span>' : ''}`;
+      document.getElementById('c-dice-summary').innerHTML =
+        `總和 <span class="text-pink-300 text-sm">${computerTotal}</span> 點 ${computerIsDouble ? '<span class="text-amber-400">🔥豹子!</span>' : ''}`;
+
+      // --- 3. 勝負判斷 ---
+      let winner = "tie";
+      let roundMsg = "";
+
+      if (playerIsDouble && !computerIsDouble) {
+        winner = "player";
+        roundMsg = `🎉 豹子通殺！你擲出雙 ${pDice1}，前進 ${playerTotal} 步！`;
+        playSound('double');
+      } else if (computerIsDouble && !playerIsDouble) {
+        winner = "computer";
+        roundMsg = `💥 電腦擲出雙 ${cDice1} 豹子通殺！`;
+        playSound('lose');
+      } else {
+        if (playerTotal > computerTotal) {
+          winner = "player";
+          roundMsg = `🎉 點數獲勝 (${playerTotal} > ${computerTotal})！你前進 ${playerTotal} 步！`;
+          playSound('win');
+        } else if (computerTotal > playerTotal) {
+          winner = "computer";
+          roundMsg = `💥 電腦點數較大 (${computerTotal} > ${playerTotal})！`;
+          playSound('lose');
+        } else {
+          winner = "tie";
+          roundMsg = `🤝 雙方同為 ${playerTotal} 點平手！皆不移動。`;
+          playSound('dice');
+        }
+      }
+
+      // --- 4. 結算本回合技能冷卻（先記錄勇氣紅護盾，再統一扣除 1 回合）---
+      const redShieldActive = (skills["勇氣紅"] > 0);
+      for (let k in skills) {
+        if (skills[k] > 0) {
+          skills[k] -= 1;
+        }
+      }
+
+      // --- 5. 贏家移動與地圖事件觸發 ---
+      let eventMsg = "";
+
+      if (winner === "player") {
+        playerPos += playerTotal;
+        const landedTile = BOARD[playerPos % BOARD_SIZE];
+        eventMsg = `抵達【${landedTile}】`;
+
+        if (landedTile.includes("許願池")) {
+          const pool = ["魔法紫", "星空藍", "勇氣紅", "幸運金"];
+          const chosen = pool[randInt(0, pool.length - 1)];
+          const duration = (chosen === "魔法紫" || chosen === "幸運金") ? 3 : 1;
+          skills[chosen] = duration;
+          eventMsg += ` ➔ ⛲ 許願奇蹟！獲得【${chosen}】(${duration}回合)！`;
+          playSound('skill');
+        } else if (landedTile.includes("機會")) {
+          if (Math.random() < 0.5) {
+            playerPos += 3;
+            eventMsg += ` ➔ 🍀 機會：順風順水額外衝刺 3 步！`;
+            playSound('win');
+          } else {
+            const chosen = Math.random() < 0.5 ? "魔法紫" : "幸運金";
+            skills[chosen] = 3;
+            eventMsg += ` ➔ 🍀 機會：獲得祝福【${chosen}】(3回合)！`;
+            playSound('skill');
+          }
+        } else if (landedTile.includes("命運")) {
+          if (Math.random() < 0.5) {
+            playerPos = Math.max(0, playerPos - 2);
+            eventMsg += ` ➔ 🔮 命運：踩到香蕉皮往後退 2 步...`;
+            playSound('lose');
+          } else {
+            const chosen = Math.random() < 0.5 ? "星空藍" : "勇氣紅";
+            skills[chosen] = 1;
+            eventMsg += ` ➔ 🔮 命運逆轉：獲得神技【${chosen}】(1回合)！`;
+            playSound('skill');
+          }
+        }
+      } else if (winner === "computer") {
+        if (redShieldActive) {
+          eventMsg = `🛡️【勇氣紅發動】成功抵銷電腦勝場，電腦原地不動！`;
+          playSound('skill');
+        } else {
+          computerPos += computerTotal;
+          const cLanded = BOARD[computerPos % BOARD_SIZE];
+          eventMsg = `電腦前進 ${computerTotal} 步至【${cLanded}】`;
+          if (cLanded.includes("機會")) {
+            computerPos += 2;
+            eventMsg += ` ➔ 🍀 電腦觸發機會額外前進 2 步！`;
+          } else if (cLanded.includes("命運")) {
+            computerPos = Math.max(0, computerPos - 2);
+            eventMsg += ` ➔ 🔮 電腦觸發命運倒退 2 步！`;
+          }
+        }
+      }
+
+      // 組合戰報與橫幅
+      const fullLog = `[第 ${roundNum} 回合] ${skillLogs.join(' ')} 你(${pDice1}+${pDice2}=${playerTotal}) vs 電腦(${cDice1}+${cDice2}=${computerTotal}) ➔ ${roundMsg} ${eventMsg}`;
+      const logColor = winner === 'player' ? 'text-emerald-300' : (winner === 'computer' ? 'text-rose-300' : 'text-amber-200');
+      addLog(fullLog, logColor);
+
+      const bannerBorder = winner === 'player' ? 'border-emerald-400' : (winner === 'computer' ? 'border-rose-400' : 'border-amber-400');
+      setBanner(`${roundMsg}<br><span class="text-xs text-cyan-200 font-normal">${skillLogs.join(' ')} ${eventMsg}</span>`, bannerBorder);
+
+      // 檢查是否有人走滿兩圈（24步）奪冠
+      if (playerPos >= TARGET_STEPS || computerPos >= TARGET_STEPS) {
+        updateBoardAndHUD();
+        setTimeout(showVictoryModal, 700);
+        return;
+      }
+
+      roundNum++;
+      updateBoardAndHUD();
+
+      // 恢復擲骰按鈕
+      isRolling = false;
+      const rollBtn = document.getElementById('roll-btn');
+      rollBtn.disabled = false;
+      rollBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+
+    // ==========================================
+    // 7. 奪冠結算與重置遊戲
+    // ==========================================
+    function showVictoryModal() {
+      const modal = document.getElementById('victory-modal');
+      const emoji = document.getElementById('modal-emoji');
+      const title = document.getElementById('modal-title');
+      const msg = document.getElementById('modal-message');
+
+      document.getElementById('final-player-steps').innerText = `${playerPos} 步`;
+      document.getElementById('final-comp-steps').innerText = `${computerPos} 步`;
+      document.getElementById('final-rounds').innerText = `${roundNum} 回合`;
+
+      if (playerPos >= TARGET_STEPS) {
+        emoji.innerText = '🏆';
+        title.innerText = '恭喜奪得兩圈總冠軍！';
+        title.className = 'text-2xl sm:text-3xl font-black text-amber-400 mb-2';
+        msg.innerHTML = `太神啦！冒險者 <span class="text-cyan-300 font-bold">【${playerName}】</span> 憑藉【${equipment}】率先走完兩圈（累積 ${playerPos} 步），奪得大富翁骰子王冠軍！`;
+        playSound('champion');
+        startConfetti();
+      } else {
+        emoji.innerText = '🤖';
+        title.innerText = '挑戰惜敗！電腦率先達陣';
+        title.className = 'text-2xl sm:text-3xl font-black text-pink-400 mb-2';
+        msg.innerHTML = `很可惜，電腦魔王率先走完兩圈（累積 ${computerPos} 步）獲得勝利！調整狀態再來挑戰一次吧！`;
+        playSound('lose');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function resetGame() {
+      stopConfetti();
+      playerPos = 0;
+      computerPos = 0;
+      roundNum = 1;
+      isRolling = false;
+      skills = { "魔法紫": 0, "星空藍": 0, "勇氣紅": 0, "幸運金": 0 };
+
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('p-dice-summary').innerText = '準備擲骰';
+      document.getElementById('c-dice-summary').innerText = '等待對手';
+      document.getElementById('battle-log').innerHTML =
+        `<div class="p-2 rounded-lg bg-slate-900/80 text-amber-300">🔄 新的一局開始！祝冒險者【${playerName}】好運連連！</div>`;
+      setBanner('點擊下方按鈕擲出你的兩顆骰子！');
+
+      renderDiceFace('p-dice-1', 6);
+      renderDiceFace('p-dice-2', 6);
+      renderDiceFace('c-dice-1', 1);
+      renderDiceFace('c-dice-2', 1);
+
+      const rollBtn = document.getElementById('roll-btn');
+      rollBtn.disabled = false;
+      rollBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      updateBoardAndHUD();
+      playSound('win');
+    }
+
+    // ==========================================
+    // 8. 慶祝彩帶特效 (Confetti)
+    // ==========================================
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function startConfetti() {
+      confettiParticles = [];
+      const colors = ['#f59e0b', '#06b6d4', '#8b5cf6', '#ec4899', '#10b981', '#fde047'];
+      for (let i = 0; i < 140; i++) {
+        confettiParticles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          w: Math.random() * 10 + 5,
+          h: Math.random() * 6 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vy: Math.random() * 3.5 + 2,
+          vx: Math.random() * 2 - 1,
+          rot: Math.random() * 360,
+          vRot: Math.random() * 6 - 3
+        });
+      }
+      renderConfetti();
+    }
+
+    function renderConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiParticles.forEach(p => {
+        p.y += p.vy;
+        p.x += p.vx;
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+        if (p.y > canvas.height) p.y = -15;
+      });
+      confettiAnimId = requestAnimationFrame(renderConfetti);
+    }
+
+    function stopConfetti() {
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  </script>
+</body>
+</html>
